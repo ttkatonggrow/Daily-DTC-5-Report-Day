@@ -1,9 +1,6 @@
-name: Run Daily DTC Report (18:19 ICT)
+name: Run Daily DTC Report (Day Shift)
 
 on:
-  schedule:
-    # 18:19 ICT (UTC+7) = 11:19 UTC
-    - cron: '19 11 * * *'
   workflow_dispatch:
     inputs:
       report_date:
@@ -22,7 +19,6 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
-      actions: read
 
     steps:
       - name: Checkout code
@@ -38,19 +34,22 @@ jobs:
 
       - name: Run Automation Script
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPORT_DATE: ${{ github.event.inputs.report_date || '' }}
-          CHECK_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.check_only }}
+          REPORT_DATE: ${{ inputs.report_date }}
+          CHECK_ONLY: ${{ inputs.check_only }}
           DTC_USERNAME: ${{ secrets.DTC_USERNAME }}
           DTC_PASSWORD: ${{ secrets.DTC_PASSWORD }}
           EMAIL_USER: ${{ secrets.EMAIL_USER }}
           EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
           EMAIL_TO: ${{ secrets.EMAIL_TO }}
         run: |
-          if [ "$CHECK_ONLY" = "true" ]; then
-            node index.js --check-report-date
-          else
+          if [[ -z "${REPORT_DATE//[[:space:]]/}" ]]; then
+            echo '::error::report_date is required.'
+            exit 1
+          fi
+          if [ "$CHECK_ONLY" = 'false' ]; then
             node index.js
+          else
+            node index.js --check-report-date
           fi
 
       - name: Upload Artifacts (Reports)
